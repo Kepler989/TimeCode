@@ -1,0 +1,119 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Optional local pgvector DB for offline dev: `docker compose --profile local-db up`
+  postgres:
+    image: pgvector/pgvector:pg16
+    profiles: ["local-db"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: speech_recog
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d speech_recog"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      target: api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/speech_recog}
+      DATABASE_URL_DIRECT: ${DATABASE_URL_DIRECT:-postgresql://postgres:postgres@postgres:5432/speech_recog}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      LOCAL_STORAGE_DIR: /data/media
+      HF_HUB_DISABLE_XET: "1"
+    ports:
+      - "8000:8000"
+    volumes:
+      - media_data:/data/media
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: ./backend
+      target: worker
+      args:
+        INSTALL_ML: ${INSTALL_ML:-false}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/speech_recog}
+      DATABASE_URL_DIRECT: ${DATABASE_URL_DIRECT:-postgresql://postgres:postgres@postgres:5432/speech_recog}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      LOCAL_STORAGE_DIR: /data/media
+      HF_HUB_DISABLE_XET: "1"
+    command: >
+      celery -A app.workers.celery_app:celery_app worker
+      --loglevel=info
+      --concurrency=${CELERY_CONCURRENCY:-1}
+      --max-tasks-per-child=50
+    volumes:
+      - media_data:/data/media
+      - model_cache:/root/.cache
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 6G
+
+  flower:
+    build:
+      context: ./backend
+      target: api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    command: celery -A app.workers.celery_app:celery_app flower --port=5555
+    ports:
+      - "5555:5555"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  media_data:
+  model_cache:
+  pg_data:

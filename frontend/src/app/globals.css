@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --surface-paper: #f6f4ee;
+  --surface-card: #fdfcf9;
+  --surface-subtle: #ece8de;
+  --surface-monitor: #111315;
+  --surface-monitor-bar: #1a1d21;
+  --ink-primary: #17191c;
+  --ink-muted: #5e646c;
+  --ink-monitor: #f2f0e9;
+  --ink-monitor-muted: #9aa0a8;
+  --accent-cue: #d94e28;
+  --accent-cue-soft: #fae5de;
+  --border-hairline: #dedad0;
+  --border-monitor: #2c3138;
+  --status-done: #2e6f40;
+  --status-fail: #b42318;
+}
+
+@layer base {
+  html {
+    background-color: var(--surface-paper);
+    color: var(--ink-primary);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--surface-paper);
+    color: var(--ink-primary);
+    min-height: 100vh;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-cue);
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
+.font-mono-tc {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.search-snippet mark {
+  background-color: var(--accent-cue-soft);
+  color: var(--ink-primary);
+  padding: 0 2px;
+  border-radius: 2px;
+  font-weight: 600;
+}
+
+@keyframes tally-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}
+
+.tally-live {
+  animation: tally-pulse 1.6s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tally-live {
+    animation: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
